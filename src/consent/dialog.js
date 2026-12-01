@@ -45,9 +45,33 @@ ObjC.registerSubclass({
   },
 });
 
+// ⌘V, ⌘C, ⌘A and ⌘Z reach a text field through the main menu's key
+// equivalents. osascript has no menu, so without this the field ignores them
+// and pasting only works from the right-click menu. An accessory app never
+// shows its menu bar; the menu only routes the shortcuts.
+function installEditMenu(app) {
+  const main = $.NSMenu.alloc.init;
+  main.addItem($.NSMenuItem.alloc.init); // the first item is the app menu
+  const editItem = $.NSMenuItem.alloc.init;
+  main.addItem(editItem);
+  const edit = $.NSMenu.alloc.initWithTitle('Edit');
+  [
+    ['Undo', 'undo:', 'z'],
+    ['Redo', 'redo:', 'Z'],
+    ['Cut', 'cut:', 'x'],
+    ['Copy', 'copy:', 'c'],
+    ['Paste', 'paste:', 'v'],
+    ['Select All', 'selectAll:', 'a'],
+  ].forEach(([title, action, key]) =>
+    edit.addItemWithTitleActionKeyEquivalent(title, action, key));
+  editItem.submenu = edit;
+  app.mainMenu = main;
+}
+
 function show(spec, html) {
   const app = $.NSApplication.sharedApplication;
   app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+  installEditMenu(app);
 
   const config = $.WKWebViewConfiguration.alloc.init;
   config.userContentController.addScriptMessageHandlerName(
