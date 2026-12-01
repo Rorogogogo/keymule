@@ -12,6 +12,12 @@ keywords = ["mcp", "claude-code", "secrets", "credentials", "cli"]
 categories = ["command-line-utilities", "development-tools", "authentication"]
 include = ["src/**/*", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE-*"]
 
+# `cargo binstall keymule` downloads the release build (made by dist) instead of compiling.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ archive-suffix }"
+bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "txz"
+
 [profile.release]
 strip = true
 lto = true
