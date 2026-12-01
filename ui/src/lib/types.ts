@@ -14,6 +14,10 @@ export interface Credential {
   installed?: string[]
   missing_secret?: boolean
   file_edited?: boolean
+  /** The day the token stops working (YYYY-MM-DD), when known. */
+  expires?: string | null
+  /** Days until then: 0 on the day, negative once past. */
+  expires_in_days?: number | null
 }
 
 export interface ServerSecret {

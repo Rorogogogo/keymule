@@ -24,6 +24,7 @@ fn rename_moves_the_secret_and_the_entry() {
         hosts: vec!["api.github.com".into()],
         added_by: "test".into(),
         ssh: None,
+        expires: None,
     };
     store.creds.insert("github".into(), cred.clone());
     store.creds.insert("github-work".into(), cred.clone());
@@ -64,6 +65,7 @@ fn roundtrip_and_free_name() {
             hosts: vec!["bamboo.corp.com".into()],
             added_by: "cli".into(),
             ssh: None,
+            expires: None,
         },
     );
     store.save().unwrap();
@@ -84,6 +86,7 @@ fn sealed_rules_beat_an_edited_file() {
         hosts: vec!["bamboo.corp".into()],
         added_by: "cli".into(),
         ssh: None,
+        expires: None,
     };
     // An item from before sealing is upgraded on first load.
     vault.set("b", "tok-123").unwrap();

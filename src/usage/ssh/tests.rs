@@ -14,6 +14,7 @@ fn ssh_store(auth: SshAuth, secret: &str) -> (tempfile::TempDir, Store, MemVault
         hosts: vec![],
         added_by: "test".into(),
         ssh: Some(SshTarget::new("203.0.113.7", Some(2222), "root", auth).unwrap()),
+        expires: None,
     };
     Sealed::new(secret, &cred).save(&vault, "vps").unwrap();
     store.creds.insert("vps".into(), cred);

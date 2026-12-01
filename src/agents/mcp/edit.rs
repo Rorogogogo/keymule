@@ -69,6 +69,7 @@ pub(super) async fn rotate(a: RotateArgs) -> anyhow::Result<String> {
     };
     sealed.secret = secret;
     sealed.save(store::vault().as_ref(), &a.name)?;
+    crate::expiry::forget_unless_relearned(&a.name, cred.expires.as_deref());
     let synced = tokio::task::spawn_blocking(move || {
         let notes = crate::install::resync(&sealed);
         (sealed.installs.len(), notes)
@@ -188,8 +189,12 @@ pub(super) async fn update(a: UpdateArgs) -> anyhow::Result<String> {
         cred.description = d;
         changed.push("description");
     }
+    if let Some(e) = a.expires {
+        cred.expires = crate::expiry::parse_input(&e)?;
+        changed.push("expiry date");
+    }
     if changed.is_empty() {
-        bail!("nothing to change: pass url, username, host, port or description");
+        bail!("nothing to change: pass url, username, host, port, description or expires");
     }
     let mut store = Store::load()?;
     store.get(&a.name)?;

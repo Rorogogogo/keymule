@@ -20,6 +20,7 @@ pub(super) async fn add_other_kind(
         hosts: vec![],
         added_by: "mcp".into(),
         ssh: None,
+        expires: None,
     };
     let mut store = Store::load()?;
     if store.creds.contains_key(&name) {
@@ -105,6 +106,7 @@ pub(super) async fn add(a: AddArgs) -> anyhow::Result<String> {
         hosts,
         added_by: "mcp".into(),
         ssh: None,
+        expires: None,
     };
     let note = check(&name, &cred, &secret, a.verify.unwrap_or(true)).await?;
 
@@ -162,6 +164,7 @@ pub async fn add_ssh(a: SshArgs) -> anyhow::Result<String> {
         hosts: vec![],
         added_by: "mcp".into(),
         ssh: Some(target.clone()),
+        expires: None,
     };
     let mut store = Store::load()?;
     if taken(&store) {

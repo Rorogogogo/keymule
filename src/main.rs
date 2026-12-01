@@ -25,7 +25,7 @@ use app::menubar;
 use app::ui;
 use consent::{approvals, dialog, trust, tty};
 use scan::{detect, doctor};
-use storage::{presets, redact, store, vault};
+use storage::{expiry, presets, redact, store, vault};
 use usage::{browser, cliexec, ghsecret, http, install, remote, servers, ssh};
 
 use clap::Parser;

@@ -62,6 +62,7 @@ pub(super) async fn add(
         hosts,
         added_by: "cli".into(),
         ssh: None,
+        expires: None,
     };
 
     if !no_verify {
@@ -145,6 +146,7 @@ pub(super) async fn add_ssh(
         hosts: vec![],
         added_by: "cli".into(),
         ssh: Some(target.clone()),
+        expires: None,
     };
     let mut store = Store::load()?;
     Sealed::new(secret, &cred).save(store::vault().as_ref(), &name)?;
@@ -225,6 +227,28 @@ pub(super) fn list() -> Result<()> {
         if !c.description.is_empty() {
             println!("  {}", c.description);
         }
+        if let Some(date) = c.expires.as_deref()
+            && let Some(days) = crate::expiry::days_left(date)
+        {
+            let mark = if crate::expiry::is_soon(days) {
+                "⚠ "
+            } else {
+                ""
+            };
+            let then = if days < 0 {
+                "rotate it: keymule rotate "
+            } else if crate::expiry::is_soon(days) {
+                "get a new one, then: keymule rotate "
+            } else {
+                ""
+            };
+            let then = if then.is_empty() {
+                String::new()
+            } else {
+                format!("; {then}{name}")
+            };
+            println!("  {mark}{} ({date}){then}", crate::expiry::describe(days));
+        }
         if let Ok(sealed) = Sealed::load(vault.as_ref(), name, c)
             && sealed.differs_from(c)
         {
@@ -279,6 +303,8 @@ pub(super) fn list_json() -> Result<()> {
                 "installed": sealed.as_ref().map(|s| s.installs.iter().map(|i| i.label()).collect::<Vec<_>>()).unwrap_or_default(),
                 "exec_allowed": sealed.as_ref().map(|s| s.exec_grants.iter().map(|g| format!("{} in {}", g.program, g.dir)).collect::<Vec<_>>()).unwrap_or_default(),
                 "missing_secret": sealed.is_none(),
+                "expires": c.expires,
+                "expires_in_days": c.expires.as_deref().and_then(crate::expiry::days_left),
             })
         })
         .collect();
@@ -319,7 +345,11 @@ pub(super) fn edit(
     port: Option<u16>,
     key_file: Option<String>,
     description: Option<String>,
+    expires: Option<String>,
 ) -> Result<()> {
+    let expires = expires
+        .map(|e| crate::expiry::parse_input(&e))
+        .transpose()?;
     let mut store = Store::load()?;
     if !store.creds.contains_key(name)
         && let Some(meta) = store.servers.get_mut(name)
@@ -331,6 +361,7 @@ pub(super) fn edit(
             || host.is_some()
             || port.is_some()
             || key_file.is_some()
+            || expires.is_some()
         {
             bail!(
                 "\"{name}\" is an MCP server secret: only --description can change (to make it an \
@@ -414,6 +445,9 @@ pub(super) fn edit(
         if let Some(d) = description {
             cred.description = d;
         }
+        if let Some(e) = expires {
+            cred.expires = e;
+        }
         sealed.ssh = cred.ssh.clone();
         sealed.save(vault.as_ref(), name)?;
         store.creds.insert(name.to_string(), cred);
@@ -451,6 +485,9 @@ pub(super) fn edit(
     }
     if let Some(d) = description {
         cred.description = d;
+    }
+    if let Some(e) = expires {
+        cred.expires = e;
     }
     sealed.hosts = cred.hosts.clone();
     sealed.auth = cred.auth.clone();
@@ -491,6 +528,7 @@ pub(super) async fn rotate(name: &str, no_verify: bool, dialog: bool) -> Result<
     }
     sealed.secret = secret;
     sealed.save(vault.as_ref(), name)?;
+    crate::expiry::forget_unless_relearned(name, cred.expires.as_deref());
     for note in install::resync(&sealed) {
         eprintln!("! {note}");
     }

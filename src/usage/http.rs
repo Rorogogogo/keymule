@@ -201,6 +201,9 @@ pub async fn send(name: &str, cred: &Credential, secret: &str, req: &Request) ->
 
     let status = resp.status();
     let final_url = resp.url().to_string();
+    if with_secret && let Some(date) = crate::expiry::from_headers(resp.headers()) {
+        crate::expiry::note(name, Some(&date));
+    }
     let content_type = resp
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
@@ -329,6 +332,7 @@ mod tests {
             hosts: vec![host_of(url).unwrap()],
             added_by: "cli".into(),
             ssh: None,
+            expires: None,
         }
     }
 
