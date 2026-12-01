@@ -18,6 +18,58 @@ pub(super) async fn ask_confirm(message: String) -> anyhow::Result<bool> {
     tokio::task::spawn_blocking(move || crate::trust::confirm(&message)).await?
 }
 
+/// A request that would change something, with a credential whose rule says
+/// to ask first or to refuse. Err is the message for the agent.
+pub(super) async fn check_write(
+    args: &HttpRequestArgs,
+    cred: &Credential,
+    method: &str,
+    writes: store::Writes,
+) -> Result<(), String> {
+    let name = &args.credential;
+    let method = method.trim().to_ascii_uppercase();
+    match writes {
+        store::Writes::Allow => Ok(()),
+        store::Writes::Deny => Err(format!(
+            "\"{name}\" is read-only through keymule: only GET, HEAD and OPTIONS go out with it, \
+             so this {method} was not sent. Tell the user; if they want this key to make \
+             changes, they can run `keymule edit {name} --writes ask` in their terminal."
+        )),
+        store::Writes::Ask => {
+            let url = http::resolve_url(name, cred, &args.path)
+                .map(|u| u.to_string())
+                .map_err(|e| format!("{e:#}"))?;
+            let body = match &args.body {
+                None => String::new(),
+                Some(serde_json::Value::String(s)) => s.clone(),
+                Some(v) => serde_json::to_string(v).unwrap_or_default(),
+            };
+            let body = if body.is_empty() {
+                String::new()
+            } else {
+                let mut cut: String = body.chars().take(300).collect();
+                if cut.len() < body.len() {
+                    cut.push('…');
+                }
+                format!("        {cut}\n\n")
+            };
+            let allowed = ask_confirm(format!(
+                "Let the agent change something with \"{name}\"?\n\n        {method} {url}\n\n{body}\
+                 \"{name}\" asks before anything but reading. Only allow it if you expect this."
+            ))
+            .await
+            .map_err(|e| format!("{e:#}"))?;
+            if allowed {
+                Ok(())
+            } else {
+                Err(format!(
+                    "The user did not allow this {method} with \"{name}\". Nothing was sent."
+                ))
+            }
+        }
+    }
+}
+
 /// Verify before saving. Returns a note for the result message.
 pub(super) async fn check(
     name: &str,

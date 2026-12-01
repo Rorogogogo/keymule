@@ -113,3 +113,44 @@ fn names_are_validated() {
     assert!(validate_name("bad name").is_err());
     assert!(validate_name("").is_err());
 }
+
+#[test]
+fn write_rules_parse_and_order() {
+    assert_eq!(Writes::parse("ASK").unwrap(), Writes::Ask);
+    assert_eq!(Writes::parse("read-only").unwrap(), Writes::Deny);
+    assert!(Writes::parse("sometimes").is_err());
+    assert!(
+        Writes::Allow.level() < Writes::Ask.level() && Writes::Ask.level() < Writes::Deny.level()
+    );
+    for m in ["GET", "head", "Options"] {
+        assert!(is_read_method(m), "{m}");
+    }
+    for m in ["POST", "put", "PATCH", "DELETE", "PROPFIND"] {
+        assert!(!is_read_method(m), "{m}");
+    }
+}
+
+#[test]
+fn live_stripe_keys_start_out_asking() {
+    assert_eq!(Writes::default_for("stripe", "sk_live_abc"), Writes::Ask);
+    assert_eq!(Writes::default_for("stripe", "rk_live_abc"), Writes::Ask);
+    assert_eq!(Writes::default_for("stripe", "sk_test_abc"), Writes::Allow);
+    assert_eq!(Writes::default_for("github", "sk_live_abc"), Writes::Allow);
+}
+
+#[test]
+fn items_sealed_before_write_rules_still_allow() {
+    // A vault item from before `writes` existed reads as Allow, and an
+    // Allow item is written without the field (old keymule can read it).
+    let old = r#"{"secret":"s","hosts":["a.example"],"auth":{"type":"bearer"}}"#;
+    let s: Sealed = serde_json::from_str(old).unwrap();
+    assert_eq!(s.writes, Writes::Allow);
+    assert!(!serde_json::to_string(&s).unwrap().contains("writes"));
+    let mut s = s;
+    s.writes = Writes::Deny;
+    assert!(
+        serde_json::to_string(&s)
+            .unwrap()
+            .contains(r#""writes":"deny""#)
+    );
+}

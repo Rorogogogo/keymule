@@ -236,6 +236,15 @@ impl Server {
                         c.expires.as_deref().unwrap_or_default()
                     )
                 });
+                match sealed.get(name).map(|s| s.writes) {
+                    Some(store::Writes::Ask) => how.push(
+                        "POST/PUT/PATCH/DELETE show the user a dialog first; GET goes straight through".into(),
+                    ),
+                    Some(store::Writes::Deny) => how.push(
+                        "read-only: only GET, HEAD and OPTIONS are sent".into(),
+                    ),
+                    _ => {}
+                }
                 serde_json::json!({
                     "name": name,
                     "service": preset.title,
@@ -305,6 +314,12 @@ impl Server {
         // Hosts and auth come from the keychain item, so an edited
         // credentials.toml can't send the secret anywhere new.
         let cred = sealed.apply(&cred);
+        let method = args.method.clone().unwrap_or_else(|| "GET".into());
+        if !store::is_read_method(&method)
+            && let Err(refusal) = check_write(&args, &cred, &method, sealed.writes).await
+        {
+            return Ok(tool_error(http::redact(&refusal, &sealed.secret)));
+        }
         let secret = sealed.secret;
         let req = http::Request {
             method: args.method.unwrap_or_else(|| "GET".into()),
