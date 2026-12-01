@@ -22,7 +22,8 @@ in the menu bar; when macOS asks whether keymule may use your keychain, enter yo
 click **Always Allow**. In a Linux container without a keychain, it tells you to set
 `KEYMULE_PASSPHRASE` first ([details](#-linux-and-dev-containers)).
 
-With Homebrew: `brew install rorogogogo/tap/keymule && keymule init`. To install without setting
+With Homebrew: `brew install rorogogogo/tap/keymule && keymule init`. With Cargo:
+`cargo install keymule && keymule init`. To install without setting
 anything up (CI, images), add `KEYMULE_NO_INIT=1`: `curl … | KEYMULE_NO_INIT=1 sh`.
 
 **2. Restart your agent and ask:**
@@ -206,7 +207,8 @@ checksum and a GitHub attestation of the workflow run that built it:
 <summary>Build from source instead</summary>
 
 ```sh
-cargo install --git https://github.com/Rorogogogo/keymule
+cargo install keymule                                      # latest release, from crates.io
+cargo install --git https://github.com/Rorogogogo/keymule  # current main
 ```
 
 On a Mac, `scripts/install-macos.sh` builds and signs it with a local certificate, so the
