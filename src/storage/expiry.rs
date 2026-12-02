@@ -159,6 +159,8 @@ pub fn forget_unless_relearned(name: &str, old: Option<&str>) {
 
 /// Credentials that expire within [`SOON_DAYS`] (or already have), soonest
 /// first.
+// Only the macOS menu bar uses it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn soon(store: &Store) -> Vec<(String, i64)> {
     let mut out: Vec<_> = store
         .creds
@@ -174,6 +176,8 @@ pub fn soon(store: &Store) -> Vec<(String, i64)> {
 
 /// The menu bar's line for [`soon`]'s list, in menu title case:
 /// "github Expires in 3 Days…", "2 Tokens Expire Soon…".
+// Only the macOS menu bar uses it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn menu_text(soon: &[(String, i64)]) -> Option<String> {
     match soon {
         [] => None,
