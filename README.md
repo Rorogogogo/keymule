@@ -23,7 +23,9 @@ click **Always Allow**. In a Linux container without a keychain, it tells you to
 `KEYMULE_PASSPHRASE` first ([details](#-linux-and-dev-containers)).
 
 With Homebrew: `brew install rorogogogo/tap/keymule && keymule init`. With Cargo:
-`cargo install keymule && keymule init`. To install without setting
+`cargo install keymule && keymule init`, or `cargo binstall keymule && keymule init` with
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) (downloads the release build
+instead of compiling). To install without setting
 anything up (CI, images), add `KEYMULE_NO_INIT=1`: `curl … | KEYMULE_NO_INIT=1 sh`.
 
 **2. Restart your agent and ask:**
