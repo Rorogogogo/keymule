@@ -10,8 +10,9 @@
 //! **Once a day, and failure is silence.** The answer is cached for a day, so
 //! the page and the menu bar never ask GitHub more than that. An offline
 //! machine hasn't learned it's out of date, so a failed check says nothing.
-//! This is the only network request keymule makes on its own;
-//! `KEYMULE_NO_UPDATE_CHECK=1` turns it off.
+//! Apart from the opt-in install ping (see [`crate::app::ping`]), this is the
+//! only network request keymule makes on its own; `KEYMULE_NO_UPDATE_CHECK=1`
+//! turns it off.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

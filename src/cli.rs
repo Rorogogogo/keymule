@@ -276,6 +276,11 @@ pub enum Cmd {
         #[arg(long)]
         status: bool,
     },
+    /// The opt-in anonymous install count: `on`, `off`, or show the answer.
+    Ping {
+        #[arg(value_parser = ["on", "off"])]
+        answer: Option<String>,
+    },
     /// Remove a credential's copies from git's credential store (keeps it
     /// in keymule).
     Uninstall {

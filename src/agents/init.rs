@@ -237,6 +237,35 @@ pub fn run(dry_run: bool) -> Result<()> {
             Err(e) => println!("· couldn't offer allow-all ({e}); run: keymule allow --dir ~"),
         }
     }
+    // 6. The opt-in install count, asked once (No Thanks is the default).
+    println!("\nInstall count");
+    if dry_run {
+        println!("would ask once whether to send one anonymous install ping");
+    } else {
+        let vault = crate::store::vault();
+        let nobody_to_ask = key_problem.is_some()
+            || (crate::dialog::page_mode() && crate::approvals::devices(vault.as_ref()).is_empty());
+        if nobody_to_ask {
+            println!("· not asked (no screen to ask on); turn it on any time: keymule ping on");
+        } else {
+            match crate::app::ping::offer_once(crate::dialog::opt_in) {
+                Ok(crate::app::ping::Outcome::Disabled) => {
+                    println!("· off (DO_NOT_TRACK, KEYMULE_NO_PING or CI is set)")
+                }
+                Ok(crate::app::ping::Outcome::AlreadyAnswered(yes))
+                | Ok(crate::app::ping::Outcome::Answered { yes, .. }) => println!(
+                    "· {} (change it: keymule ping {})",
+                    if yes {
+                        "counted, anonymously"
+                    } else {
+                        "not counted"
+                    },
+                    if yes { "off" } else { "on" }
+                ),
+                Err(e) => println!("· couldn't ask ({e}); turn it on any time: keymule ping on"),
+            }
+        }
+    }
     if key_problem.is_some() && !dry_run {
         anyhow::bail!(
             "setup isn't finished: set KEYMULE_PASSPHRASE (see the top of this output), \

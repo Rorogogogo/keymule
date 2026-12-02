@@ -887,6 +887,36 @@ err, out = call("http_request", {"credential": "ci", "method": "DELETE", "path":
 check("writes ask: the user says yes, it's sent", not err and "HTTP 501" in out, out)
 r = subprocess.run([BIN, "list"], env=env, text=True, capture_output=True)
 check("writes ask: keymule list shows it", "asks before changes" in r.stdout, r.stdout)
+# ---- opt-in install count --------------------------------------------------
+pings = []
+
+
+class PingH(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        pings.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self.send_response(204)
+        self.end_headers()
+
+
+srv_p = http.server.ThreadingHTTPServer(("127.0.0.1", 0), PingH)
+threading.Thread(target=srv_p.serve_forever, daemon=True).start()
+penv = {k: v for k, v in env.items() if k not in ("CI", "DO_NOT_TRACK", "KEYMULE_NO_PING")}
+penv["KEYMULE_PING_URL"] = f"http://127.0.0.1:{srv_p.server_address[1]}/api/ping"
+r = subprocess.run([BIN, "ping"], env=penv, text=True, capture_output=True)
+check("ping: nothing is sent before the user says yes", "not answered" in r.stdout and not pings, r.stdout)
+r = subprocess.run([BIN, "ping", "on"], env=dict(penv, DO_NOT_TRACK="1"), text=True, capture_output=True)
+check("ping: DO_NOT_TRACK stops it", not pings and "not sent yet" in r.stdout, r.stdout)
+r = subprocess.run([BIN, "ping", "on"], env=penv, text=True, capture_output=True)
+check("ping on: sends exactly id, version, os, arch",
+      len(pings) == 1 and sorted(pings[0]) == ["arch", "id", "os", "version"] and len(pings[0]["id"]) == 32
+      and "sent once" in r.stdout, (r.stdout, pings))
+subprocess.run([BIN, "ping", "on"], env=penv, text=True, capture_output=True)
+check("ping: only once per install", len(pings) == 1, pings)
+r = subprocess.run([BIN, "ping", "off"], env=penv, text=True, capture_output=True)
+check("ping off", r.stdout.strip() == "Install count: off", r.stdout)
 
 print(f"\n{'ALL PASSED' if not fails else f'{fails} FAILED'}")
 sys.exit(1 if fails else 0)

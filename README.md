@@ -253,6 +253,7 @@ up next to itself as `<name>.keymule-bak`.
 | `keymule migrate` | Move secrets from an older keymule's keychain items into the encrypted vault |
 | `keymule rm <name> [--dialog]` | Delete it (asks you first, on the terminal or in a dialog; the web page's Delete uses the dialog) |
 | `keymule presets` | List service presets |
+| `keymule ping [on\|off]` | The opt-in anonymous install count: show or change your answer |
 | `keymule doctor [--all] [--json] [--dir D]` | Find leaked and plain-text secrets |
 | `keymule adopt [--dry-run] [--yes] [--server NAME]` | Move plain-text MCP server secrets into the keychain |
 | `keymule exec <name> [--env VAR] [--file VAR] -- <command…>` | Start an MCP server with its secrets (used in configs), or run a program with a stored credential: in an env var, or (`--file`, for a private key) as a temporary file whose path goes in VAR and wherever `{VAR}` is in the command. AWS keys go in their two variables. New commands need your approval once |
@@ -395,6 +396,16 @@ it on with the secret swapped for its keymule name. Cursor can only stop a messa
 keymule saves the secret and hands the message back, ready to send again without it.
 
 ---
+
+### Install count (opt-in)
+
+`keymule init` asks once whether to count this install, with **No Thanks** as the default. On
+yes it sends one request to `keymule.nomoreide.com/api/ping` with a random install id, the
+version and the OS/CPU (`{"id":"3f…","version":"0.22.0","os":"macos","arch":"aarch64"}`), once
+per install. Nothing else: no names, paths or credentials. The site keeps only counts (ids go
+into Redis HyperLogLogs, which can't list them back); the totals are public at
+`keymule.nomoreide.com/api/ping`. `keymule ping on|off` changes your answer; `DO_NOT_TRACK`,
+`KEYMULE_NO_PING` or `CI` turn it off entirely.
 
 ## 🐧 Linux and dev containers
 
