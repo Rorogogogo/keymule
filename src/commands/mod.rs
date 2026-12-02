@@ -105,6 +105,7 @@ pub async fn run(cli: Cli) -> Result<()> {
             key_file,
             description,
             expires,
+            writes,
         } => edit(
             &name,
             url,
@@ -115,6 +116,7 @@ pub async fn run(cli: Cli) -> Result<()> {
             key_file,
             description,
             expires,
+            writes,
         ),
         Cmd::Rotate {
             name,

@@ -249,7 +249,20 @@ pub(super) fn list() -> Result<()> {
             };
             println!("  {mark}{} ({date}){then}", crate::expiry::describe(days));
         }
-        if let Ok(sealed) = Sealed::load(vault.as_ref(), name, c)
+        let sealed = Sealed::load(vault.as_ref(), name, c);
+        if let Ok(s) = &sealed
+            && let Some(label) = s.writes.label()
+        {
+            println!(
+                "  {label}: POST, PUT, PATCH and DELETE {} (keymule edit {name} --writes allow|ask|deny)",
+                if s.writes == store::Writes::Ask {
+                    "ask you first"
+                } else {
+                    "are refused"
+                }
+            );
+        }
+        if let Ok(sealed) = sealed
             && sealed.differs_from(c)
         {
             println!(
@@ -305,6 +318,7 @@ pub(super) fn list_json() -> Result<()> {
                 "missing_secret": sealed.is_none(),
                 "expires": c.expires,
                 "expires_in_days": c.expires.as_deref().and_then(crate::expiry::days_left),
+                "writes": sealed.as_ref().map(|s| s.writes.as_str()),
             })
         })
         .collect();
@@ -346,10 +360,12 @@ pub(super) fn edit(
     key_file: Option<String>,
     description: Option<String>,
     expires: Option<String>,
+    writes: Option<String>,
 ) -> Result<()> {
     let expires = expires
         .map(|e| crate::expiry::parse_input(&e))
         .transpose()?;
+    let writes = writes.map(|w| store::Writes::parse(&w)).transpose()?;
     let mut store = Store::load()?;
     if !store.creds.contains_key(name)
         && let Some(meta) = store.servers.get_mut(name)
@@ -362,6 +378,7 @@ pub(super) fn edit(
             || port.is_some()
             || key_file.is_some()
             || expires.is_some()
+            || writes.is_some()
         {
             bail!(
                 "\"{name}\" is an MCP server secret: only --description can change (to make it an \
@@ -381,6 +398,9 @@ pub(super) fn edit(
     // Start from the sealed rules, not whatever the file says now.
     let mut cred = sealed.apply(store.get(name)?);
     let is_ssh = presets::get_or_generic(&cred.service).kind == presets::Kind::Ssh;
+    if writes.is_some() && presets::get_or_generic(&cred.service).kind != presets::Kind::Http {
+        bail!("--writes is for API tokens sent with http_request; \"{name}\" isn't one");
+    }
     if !is_ssh && (host.is_some() || port.is_some() || key_file.is_some()) {
         bail!("--host, --port and --key-file are for SSH logins; \"{name}\" isn't one");
     }
@@ -488,6 +508,21 @@ pub(super) fn edit(
     }
     if let Some(e) = expires {
         cred.expires = e;
+    }
+    if let Some(w) = writes {
+        if w.level() < sealed.writes.level() {
+            // Loosening is what a prompt-injected agent would try, so a
+            // human approves it on the terminal (tightening never asks).
+            let question = match w {
+                store::Writes::Allow => format!("Let \"{name}\" make changes without asking you?"),
+                _ => format!("Let \"{name}\" make changes after asking you?"),
+            };
+            let here = std::env::current_dir().unwrap_or_default();
+            if !trust::skips(vault.as_ref(), &here, &question) {
+                tty::confirm(&question)?;
+            }
+        }
+        sealed.writes = w;
     }
     sealed.hosts = cred.hosts.clone();
     sealed.auth = cred.auth.clone();

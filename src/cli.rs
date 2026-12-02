@@ -96,6 +96,11 @@ pub enum Cmd {
         /// automatically.
         #[arg(long, value_name = "DATE")]
         expires: Option<String>,
+        /// What http_request may do besides reading (GET, HEAD, OPTIONS):
+        /// `allow`, `ask` (a dialog each time) or `deny` (read-only).
+        /// Loosening it asks you on the terminal.
+        #[arg(long, value_name = "allow|ask|deny")]
+        writes: Option<String>,
     },
     /// Replace a credential's secret, e.g. after rotating it.
     Rotate {

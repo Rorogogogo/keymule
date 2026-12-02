@@ -26,7 +26,8 @@ function credSub(c: Credential): [ReactNode, string][] {
     return [t(c.service), m(c.url), t(user), t('filled by sign_in in the keymule browser')]
   }
   if (c.kind && c.kind !== 'http') return [t(c.service), t(USE_HINT[c.kind])]
-  return [t(c.service), t((c.hosts || []).join(', ')), t(c.auth), ...(c.installed || []).map(i => t(`copied to ${i}`)), ...expirySub(c)]
+  const writes = c.writes === 'ask' ? [t('asks before changes')] : c.writes === 'deny' ? [t('read-only')] : []
+  return [t(c.service), t((c.hosts || []).join(', ')), t(c.auth), ...writes, ...(c.installed || []).map(i => t(`copied to ${i}`)), ...expirySub(c)]
 }
 
 /** A week ahead, keymule warns; before that the date is just shown. */

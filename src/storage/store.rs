@@ -389,6 +389,84 @@ pub struct Sealed {
     /// For an SSH login, the only server it's used for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh: Option<SshTarget>,
+    /// What `http_request` may do with it besides reading.
+    #[serde(default, skip_serializing_if = "Writes::is_allow")]
+    pub writes: Writes,
+}
+
+/// Whether requests that change something (anything but GET, HEAD and
+/// OPTIONS) may go out with a credential. Sealed with the secret, so an
+/// edited credentials.toml can't loosen it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Writes {
+    /// Send them, as before.
+    #[default]
+    Allow,
+    /// Ask the user each time, in a keymule dialog.
+    Ask,
+    /// Refuse them: the key is read-only through keymule.
+    Deny,
+}
+
+impl Writes {
+    fn is_allow(&self) -> bool {
+        *self == Writes::Allow
+    }
+
+    pub fn parse(s: &str) -> Result<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "allow" => Ok(Writes::Allow),
+            "ask" => Ok(Writes::Ask),
+            "deny" | "read-only" | "readonly" => Ok(Writes::Deny),
+            other => bail!("--writes should be allow, ask or deny, not \"{other}\""),
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Writes::Allow => "allow",
+            Writes::Ask => "ask",
+            Writes::Deny => "deny",
+        }
+    }
+
+    /// How strict it is, to tell loosening from tightening.
+    pub fn level(&self) -> u8 {
+        match self {
+            Writes::Allow => 0,
+            Writes::Ask => 1,
+            Writes::Deny => 2,
+        }
+    }
+
+    /// For people: "asks before changes", "read-only".
+    pub fn label(&self) -> Option<&'static str> {
+        match self {
+            Writes::Allow => None,
+            Writes::Ask => Some("asks before changes"),
+            Writes::Deny => Some("read-only"),
+        }
+    }
+
+    /// The rule a newly stored secret starts with: live Stripe keys can
+    /// move money, so they ask; everything else is as before.
+    pub fn default_for(service: &str, secret: &str) -> Self {
+        let s = secret.trim();
+        if service == "stripe" && (s.starts_with("sk_live_") || s.starts_with("rk_live_")) {
+            Writes::Ask
+        } else {
+            Writes::Allow
+        }
+    }
+}
+
+/// GET, HEAD and OPTIONS only read.
+pub fn is_read_method(method: &str) -> bool {
+    matches!(
+        method.trim().to_ascii_uppercase().as_str(),
+        "GET" | "HEAD" | "OPTIONS"
+    )
 }
 
 /// One program in one folder that may get a credential via `keymule exec`.
@@ -424,8 +502,10 @@ impl Install {
 
 impl Sealed {
     pub fn new(secret: impl Into<String>, cred: &Credential) -> Self {
+        let secret = secret.into();
         Self {
-            secret: secret.into(),
+            writes: Writes::default_for(&cred.service, &secret),
+            secret,
             hosts: cred.hosts.clone(),
             auth: cred.auth.clone(),
             exec_grants: vec![],

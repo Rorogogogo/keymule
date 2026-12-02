@@ -18,6 +18,8 @@ export interface Credential {
   expires?: string | null
   /** Days until then: 0 on the day, negative once past. */
   expires_in_days?: number | null
+  /** What http_request may do besides reading: ask first, or nothing (read-only). */
+  writes?: 'allow' | 'ask' | 'deny' | null
 }
 
 export interface ServerSecret {
