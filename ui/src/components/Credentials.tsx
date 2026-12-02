@@ -26,7 +26,28 @@ function credSub(c: Credential): [ReactNode, string][] {
     return [t(c.service), m(c.url), t(user), t('filled by sign_in in the keymule browser')]
   }
   if (c.kind && c.kind !== 'http') return [t(c.service), t(USE_HINT[c.kind])]
-  return [t(c.service), t((c.hosts || []).join(', ')), t(c.auth), ...(c.installed || []).map(i => t(`copied to ${i}`))]
+  return [t(c.service), t((c.hosts || []).join(', ')), t(c.auth), ...(c.installed || []).map(i => t(`copied to ${i}`)), ...expirySub(c)]
+}
+
+/** A week ahead, keymule warns; before that the date is just shown. */
+const SOON_DAYS = 7
+
+function expirySub(c: Credential): [ReactNode, string][] {
+  const d = c.expires_in_days
+  if (!c.expires || d == null || d <= SOON_DAYS) return []
+  const s = `expires ${c.expires}`
+  return [[s, s]]
+}
+
+function expiryBadge(c: Credential): ReactNode {
+  const d = c.expires_in_days
+  if (!c.expires || d == null || d > SOON_DAYS) return null
+  const text = d < 0 ? 'Expired' : d === 0 ? 'Expires today' : d === 1 ? 'Expires tomorrow' : `Expires in ${d} days`
+  return (
+    <span title={`${c.expires}: get a new token, then rotate it (More → Rotate)`}>
+      <Badge kind={d < 0 ? 'bad' : 'warn'}>{text}</Badge>
+    </span>
+  )
 }
 
 function CredRow({ c }: { c: Credential }) {
@@ -44,7 +65,7 @@ function CredRow({ c }: { c: Credential }) {
         {open ? <Details name={c.name} text={c.description} /> : null}
       </span>
       <span className="acc">
-        {c.missing_secret ? <Badge kind="bad">Missing</Badge> : c.file_edited ? <Badge kind="warn">Edited outside keymule</Badge> : <Badge kind="ok">Active</Badge>}
+        {c.missing_secret ? <Badge kind="bad">Missing</Badge> : c.file_edited ? <Badge kind="warn">Edited outside keymule</Badge> : expiryBadge(c) ?? <Badge kind="ok">Active</Badge>}
         <RevealButton name={c.name} />
         <MoreMenu name={c.name} items={items} />
       </span>

@@ -184,6 +184,10 @@ pub struct UpdateArgs {
     pub key_file: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
+    /// The day the token expires, "YYYY-MM-DD" (e.g. from the service's token page),
+    /// so keymule can remind the user a week ahead. "none" clears it.
+    #[serde(default)]
+    pub expires: Option<String>,
 }
 
 pub(super) const DEFAULT_MAX_BYTES: usize = 60_000;

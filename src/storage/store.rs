@@ -49,6 +49,10 @@ pub struct Credential {
     /// For an SSH login: the server and account it's for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh: Option<SshTarget>,
+    /// The day the token stops working (`YYYY-MM-DD`, UTC), when known:
+    /// learned from the service or set by the user. Only a reminder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<String>,
 }
 
 /// How an SSH login authenticates: the secret is a password or a private key.

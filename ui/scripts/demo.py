@@ -8,25 +8,29 @@ MCP server secrets, and 30 days of activity. Nothing in it is real.
 
 KEYMULE_TEST_VAULT only works in debug builds.
 """
-import json, os, random, sys, time
+import datetime, json, os, random, sys, time
 
 home = sys.argv[1] if len(sys.argv) > 1 else "/tmp/keymule-demo"
 os.makedirs(home, exist_ok=True)
 
-open(os.path.join(home, "credentials.toml"), "w").write('''\
+# One token a few days from expiring (the page warns), one far off.
+day = lambda n: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=n)).strftime("%Y-%m-%d")
+
+open(os.path.join(home, "credentials.toml"), "w").write(f'''\
 [credentials.github-ci]
 service = "github"
 url = "https://api.github.com"
 description = "CI for the keymule repo"
-auth = { type = "bearer" }
+auth = {{ type = "bearer" }}
 hosts = ["api.github.com", "github.com", "uploads.github.com"]
 added_by = "cli"
+expires = "{day(3)}"
 
 [credentials.linear]
 service = "generic"
 url = "https://api.linear.app"
 description = "Linear workspace"
-auth = { type = "bearer" }
+auth = {{ type = "bearer" }}
 hosts = ["api.linear.app"]
 added_by = "mcp"
 
@@ -34,28 +38,28 @@ added_by = "mcp"
 service = "stripe"
 url = "https://api.stripe.com"
 description = "Stripe test mode"
-auth = { type = "bearer" }
+auth = {{ type = "bearer" }}
 hosts = ["api.stripe.com"]
 added_by = "mcp"
 
 [credentials.db-pass]
 service = "password"
 description = "Postgres on the staging box"
-auth = { type = "bearer" }
+auth = {{ type = "bearer" }}
 added_by = "mcp"
 
 [credentials.vps-sydney]
 service = "ssh"
 description = "Production VPS"
-auth = { type = "bearer" }
+auth = {{ type = "bearer" }}
 added_by = "mcp"
-ssh = { host = "203.0.113.7", port = 22, username = "root", auth = "password" }
+ssh = {{ host = "203.0.113.7", port = 22, username = "root", auth = "password" }}
 
 [credentials.github-login]
 service = "login"
 url = "https://github.com"
 description = "GitHub, personal account"
-auth = { type = "basic", username = "octo-demo" }
+auth = {{ type = "basic", username = "octo-demo" }}
 hosts = ["github.com"]
 added_by = "mcp"
 

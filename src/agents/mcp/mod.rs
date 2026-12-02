@@ -228,6 +228,14 @@ impl Server {
                     .get(name)
                     .map(|s| s.installs.iter().map(|i| i.label()).collect())
                     .unwrap_or_default();
+                let days = c.expires.as_deref().and_then(crate::expiry::days_left);
+                let expiry_warning = days.filter(|d| crate::expiry::is_soon(*d)).map(|d| {
+                    format!(
+                        "{} ({}): tell the user, and offer rotate_credential(name=\"{name}\") once they have a new token",
+                        crate::expiry::describe(d),
+                        c.expires.as_deref().unwrap_or_default()
+                    )
+                });
                 serde_json::json!({
                     "name": name,
                     "service": preset.title,
@@ -239,6 +247,8 @@ impl Server {
                     "auth": c.auth.label(),
                     "api_hint": preset.hint,
                     "needs_setup": if setup.is_empty() { serde_json::Value::Null } else { setup.into() },
+                    "expires": c.expires,
+                    "expiry_warning": expiry_warning,
                 })
             })
             .collect();
@@ -306,7 +316,19 @@ impl Server {
             keep_tail: args.keep_tail.unwrap_or(false),
         };
         match http::send(&args.credential, &cred, &secret, &req).await {
-            Ok(resp) => Ok(text(resp.render())),
+            Ok(resp) => {
+                let mut out = resp.render();
+                if resp.status == reqwest::StatusCode::UNAUTHORIZED
+                    && let Some(date) = cred.expires.as_deref()
+                    && crate::expiry::days_left(date).is_some_and(|d| d < 0)
+                {
+                    out.push_str(&format!(
+                        "\n\n[keymule: \"{}\" expired on {date}. Ask the user for a new token, then rotate_credential(name=\"{}\").]",
+                        args.credential, args.credential
+                    ));
+                }
+                Ok(text(out))
+            }
             Err(e) => Ok(tool_error(http::redact(&format!("{e:#}"), &secret))),
         }
     }

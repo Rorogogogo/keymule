@@ -91,6 +91,11 @@ pub enum Cmd {
         key_file: Option<String>,
         #[arg(long)]
         description: Option<String>,
+        /// The day the token expires (YYYY-MM-DD), so keymule reminds you a
+        /// week ahead; `none` clears it. GitHub tokens' dates are learned
+        /// automatically.
+        #[arg(long, value_name = "DATE")]
+        expires: Option<String>,
     },
     /// Replace a credential's secret, e.g. after rotating it.
     Rotate {

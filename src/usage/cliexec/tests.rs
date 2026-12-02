@@ -16,6 +16,7 @@ fn setup() -> (tempfile::TempDir, Store, MemVault) {
         hosts: vec!["api.github.com".into()],
         added_by: "cli".into(),
         ssh: None,
+        expires: None,
     };
     let vault = MemVault::default();
     Sealed::new(TOKEN, &cred)
@@ -265,6 +266,7 @@ fn kind_store(service: &str, secret: &str) -> (tempfile::TempDir, Store, MemVaul
         hosts: vec![],
         added_by: "test".into(),
         ssh: None,
+        expires: None,
     };
     Sealed::new(secret, &cred).save(&vault, "it").unwrap();
     store.creds.insert("it".into(), cred);

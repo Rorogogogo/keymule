@@ -98,6 +98,7 @@ pub(super) fn save(
         hosts,
         added_by: "paste-hook".into(),
         ssh: None,
+        expires: None,
     };
     Sealed::new(found.value.clone(), &cred).save(vault, &name)?;
     store.creds.insert(name.clone(), cred);

@@ -401,6 +401,7 @@ pub fn convert(
         hosts: vec![],
         added_by: "convert".into(),
         ssh,
+        expires: None,
     };
     Sealed::new(value, &cred).save(vault, name)?;
     store.servers.remove(name);

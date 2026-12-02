@@ -1,9 +1,11 @@
 """End-to-end: fake Bamboo + keymule MCP over stdio + paste hook."""
-import http.server, json, os, subprocess, sys, tempfile, threading
+import datetime, http.server, json, os, subprocess, sys, tempfile, threading
 
 BIN = os.path.abspath(sys.argv[1])
 SECRET = "NjQ3MjE4MzQ1Njc4OkxQmPq9Zr2Wd+Hs8"
 seen = []  # (server, path, authorization header)
+# What a GitHub-style API says about the token's expiry, 3 days out.
+EXPIRES = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3)).strftime("%Y-%m-%d")
 
 
 def make_handler(tag, port_b):
@@ -14,6 +16,8 @@ def make_handler(tag, port_b):
         def send_json(self, code, obj):
             body = json.dumps(obj).encode()
             self.send_response(code)
+            if "expiring" in self.path and code == 200:
+                self.send_header("github-authentication-token-expiration", f"{EXPIRES} 23:59:59 UTC")
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -26,7 +30,7 @@ def make_handler(tag, port_b):
                 return self.send_json(200, {"got_authorization": auth is not None})
             if auth != f"Bearer {SECRET}":
                 return self.send_json(401, {"message": "unauthorized"})
-            if self.path.startswith("/rest/api/latest/currentUser"):
+            if self.path.startswith("/rest/api/latest/currentUser") or self.path.startswith("/expiring"):
                 return self.send_json(200, {"name": "roro", "fullName": "Ro Ro"})
             if self.path.startswith("/rest/api/latest/result/PROJ-PLAN"):
                 return self.send_json(200, {
@@ -825,6 +829,26 @@ r = subprocess.run([BIN, "edit", "vultr-e2e", "--key-file", keyfile + ".pub"], e
 check("edit --key-file refuses a public key", r.returncode != 0, r.stderr)
 r = subprocess.run([BIN, "exec", "vultr-e2e", "--", "true"], env=env, text=True, capture_output=True, timeout=20)
 check("keymule exec points an SSH login at keymule ssh", r.returncode != 0 and "keymule ssh" in r.stderr, r.stderr)
+
+# ---- token expiry ---------------------------------------------------------
+session()
+err, out = call("http_request", {"credential": "ci", "path": "/expiring"})
+err2, out2 = call("list_credentials", {})
+check("expiry: learned from the response header and flagged to the agent",
+      not err and f'"expires": "{EXPIRES}"' in out2 and "expires in 3 days" in out2 and "rotate_credential" in out2,
+      (out[:300], out2[:600]))
+r = subprocess.run([BIN, "list"], env=env, text=True, capture_output=True)
+check("expiry: keymule list warns", "⚠ expires in 3 days" in r.stdout and "keymule rotate ci" in r.stdout, r.stdout)
+r = subprocess.run([BIN, "edit", "ci", "--expires", "2099-01-31"], env=env, text=True, capture_output=True)
+lj = json.loads(subprocess.run([BIN, "list", "--json"], env=env, text=True, capture_output=True).stdout)
+c = next(c for c in lj["credentials"] if c["name"] == "ci")
+check("expiry: edit --expires sets a date", r.returncode == 0 and c["expires"] == "2099-01-31" and c["expires_in_days"] > 7, (r.stderr, c))
+r = subprocess.run([BIN, "edit", "ci", "--expires", "soon"], env=env, text=True, capture_output=True)
+check("expiry: edit --expires refuses a non-date", r.returncode != 0 and "2027-01-31" in r.stderr, r.stderr)
+err, out = call("update_credential", {"name": "ci", "expires": "none"})
+lj = json.loads(subprocess.run([BIN, "list", "--json"], env=env, text=True, capture_output=True).stdout)
+c = next(c for c in lj["credentials"] if c["name"] == "ci")
+check("expiry: update_credential clears it", not err and c["expires"] is None, (out, c))
 
 print(f"\n{'ALL PASSED' if not fails else f'{fails} FAILED'}")
 sys.exit(1 if fails else 0)

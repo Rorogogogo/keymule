@@ -234,6 +234,7 @@ fn github_cred() -> Credential {
         hosts: vec!["api.github.com".into()],
         added_by: String::new(),
         ssh: None,
+        expires: None,
     }
 }
 

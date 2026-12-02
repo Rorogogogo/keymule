@@ -30,6 +30,8 @@ enum Msg {
     Menu(MenuEvent),
     /// A newer release (if any) and whether the binary on disk changed.
     Status(Option<String>, bool),
+    /// Tokens that expire within a week, as the menu item's text.
+    Expiry(Option<String>),
 }
 
 fn socket() -> Result<PathBuf> {
@@ -353,6 +355,7 @@ pub fn run(background: bool) -> Result<()> {
     let proxy = event_loop.create_proxy();
     std::thread::spawn(move || {
         let mut last = None;
+        let mut last_expiry: Option<Option<String>> = None;
         loop {
             let now = (
                 crate::app::update::available(),
@@ -361,6 +364,13 @@ pub fn run(background: bool) -> Result<()> {
             if last.as_ref() != Some(&now) {
                 let _ = proxy.send_event(Msg::Status(now.0.clone(), now.1));
                 last = Some(now);
+            }
+            let expiring = crate::store::Store::load()
+                .ok()
+                .and_then(|s| crate::expiry::menu_text(&crate::expiry::soon(&s)));
+            if last_expiry.as_ref() != Some(&expiring) {
+                let _ = proxy.send_event(Msg::Expiry(expiring.clone()));
+                last_expiry = Some(expiring);
             }
             std::thread::sleep(std::time::Duration::from_secs(60));
         }
@@ -421,6 +431,10 @@ pub fn run(background: bool) -> Result<()> {
     let news = MenuItem::with_id("news", "", true, None);
     let news_sep = PredefinedMenuItem::separator();
     let mut news_shown = false;
+    // Shown at the top while a token expires within a week.
+    let expiry = MenuItem::with_id("expiry", "", true, None);
+    let expiry_sep = PredefinedMenuItem::separator();
+    let mut expiry_shown = false;
     let mut news_restart = false;
     let tray_menu = Menu::with_items(&[
         &open,
@@ -479,6 +493,21 @@ pub fn run(background: bool) -> Result<()> {
                     None => {}
                 }
             }
+            Event::UserEvent(Msg::Expiry(text)) => match text {
+                Some(t) => {
+                    expiry.set_text(t);
+                    if !expiry_shown {
+                        let _ = tray_menu.insert_items(&[&expiry, &expiry_sep], 0);
+                        expiry_shown = true;
+                    }
+                }
+                None if expiry_shown => {
+                    let _ = tray_menu.remove(&expiry);
+                    let _ = tray_menu.remove(&expiry_sep);
+                    expiry_shown = false;
+                }
+                None => {}
+            },
             // A click on the Dock icon.
             Event::Reopen { .. } => show = true,
             Event::UserEvent(Msg::Menu(e)) => match e.id.0.as_str() {
@@ -487,7 +516,7 @@ pub fn run(background: bool) -> Result<()> {
                 // one is about to be stopped). Otherwise the page shows how
                 // to update.
                 "news" if news_restart => restart_detached(),
-                "news" => show = true,
+                "news" | "expiry" => show = true,
                 "browser" => {
                     let _ = std::process::Command::new("open").arg(&url).status();
                 }

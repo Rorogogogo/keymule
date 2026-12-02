@@ -118,6 +118,7 @@ pub fn login_credential(url: &str, username: &str, description: String) -> Resul
         hosts: vec![host],
         added_by: "mcp".into(),
         ssh: None,
+        expires: None,
     })
 }
 
