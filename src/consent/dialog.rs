@@ -231,6 +231,19 @@ pub fn confirm(message: &str) -> Result<bool> {
     platform_confirm(message)
 }
 
+/// An opt-in question: No Thanks (the default) / Count It.
+pub fn opt_in(message: &str) -> Result<bool> {
+    if let Some(a) = test_answer(message) {
+        return Ok(a == "allow");
+    }
+    Ok(pick(&Spec::new(
+        message,
+        "shield",
+        "",
+        &["No Thanks", "Count It"],
+    ))? == "Count It")
+}
+
 /// The allow-all dialog: Cancel / Today / Always (Return picks Always).
 /// Test answers: "today", "allow" (until off), anything else is no.
 pub fn allow_all(message: &str) -> Result<Option<crate::trust::Span>> {

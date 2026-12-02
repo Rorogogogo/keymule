@@ -254,6 +254,22 @@ pub async fn run(cli: Cli) -> Result<()> {
             println!("{msg}");
             Ok(())
         }
+        Cmd::Ping { answer } => {
+            let s = match answer.as_deref() {
+                Some(a) => crate::app::ping::set(a == "on")?,
+                None => crate::app::ping::load(),
+            };
+            println!(
+                "Install count: {}",
+                match (s.asked, s.yes, s.sent) {
+                    (false, _, _) => "not answered yet (keymule ping on|off)",
+                    (true, false, _) => "off",
+                    (true, true, true) => "on (sent once)",
+                    (true, true, false) => "on (not sent yet; retried by keymule init)",
+                }
+            );
+            Ok(())
+        }
         Cmd::Allow {
             dir,
             off,

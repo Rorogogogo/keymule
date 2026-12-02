@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "macos")]
 pub mod menubar;
+pub mod ping;
 pub mod stats;
 pub mod ui;
 pub mod update;
