@@ -1,0 +1,56 @@
+# Publishes keymule to crates.io after a release.
+#
+# Runs when the Release workflow (dist) finishes successfully for a pushed tag,
+# so a version reaches crates.io only once its GitHub Release, Homebrew formula
+# and installers are out. Kept outside release.yml because dist regenerates that
+# file (and dist 0.34's custom publish-job template writes a broken `uses:` path).
+#
+# No token is stored: crates.io Trusted Publishing swaps this job's GitHub OIDC
+# token for a short-lived publish token. Set up on crates.io → keymule →
+# Settings → Trusted Publishing: repo Rorogogogo/keymule, workflow publish-crates.yml.
+name: Publish to crates.io
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.22.0)"
+        required: true
+
+jobs:
+  publish:
+    # Release also runs on pull requests (builds only); publish for tag pushes.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Skip if this version is already on crates.io
+        id: check
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="keymule") | .version')
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A 'keymule-release (github.com/Rorogogogo/keymule)' \
+            "https://crates.io/api/v1/crates/keymule/$version")
+          if [ "$code" = 200 ]; then
+            echo "keymule $version is already on crates.io; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.check.outputs.skip != 'true'
+        id: auth
+      - name: cargo publish
+        if: steps.check.outputs.skip != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
