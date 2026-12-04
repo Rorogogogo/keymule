@@ -1,9 +1,12 @@
-# Publishes keymule to crates.io after a release.
+# Publishes keymule to crates.io when a version tag (v1.2.3) is pushed, next
+# to the Release workflow (dist), which builds the downloads from the same
+# tag. `cargo publish` builds and verifies the crate itself, so it doesn't
+# wait for Release. Kept outside release.yml because dist regenerates that
+# file (and dist 0.34's custom publish-job template writes a broken `uses:`
+# path).
 #
-# Runs when the Release workflow (dist) finishes successfully for a pushed tag,
-# so a version reaches crates.io only once its GitHub Release, Homebrew formula
-# and installers are out. Kept outside release.yml because dist regenerates that
-# file (and dist 0.34's custom publish-job template writes a broken `uses:` path).
+# Triggered by the tag push, not by `workflow_run` after Release: crates.io
+# Trusted Publishing refuses `workflow_run` runs.
 #
 # No token is stored: crates.io Trusted Publishing swaps this job's GitHub OIDC
 # token for a short-lived publish token. Set up on crates.io → keymule →
@@ -11,21 +14,16 @@
 name: Publish to crates.io
 
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v0.22.0)"
+        description: "Release tag to publish (e.g. v0.23.0)"
         required: true
 
 jobs:
   publish:
-    # Release also runs on pull requests (builds only); publish for tag pushes.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -33,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Skip if this version is already on crates.io
